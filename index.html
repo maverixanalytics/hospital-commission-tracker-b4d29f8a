@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Illinois Hospital Commission Tracker</title>
+<link rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"
+      crossorigin="anonymous" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"
+        crossorigin="anonymous"></script>
+<style>
+  :root {
+    --color-background-page: #f6f5f1;
+    --color-background-primary: #ffffff;
+    --color-background-secondary: #f1efe9;
+    --color-background-info: #fff1e2;
+    --color-border-tertiary: #d9d6cc;
+    --color-border-info: #F08C2E;
+    --color-text-primary: #1f1f1f;
+    --color-text-secondary: #6b6b66;
+    --color-text-info: #B5601A;
+    --border-radius-md: 8px;
+    --border-radius-lg: 12px;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+                 "Helvetica Neue", Arial, sans-serif;
+    background: var(--color-background-page);
+    color: var(--color-text-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  header {
+    padding: 20px 24px 12px;
+    max-width: 1280px;
+    margin: 0 auto;
+  }
+  header h1 {
+    margin: 0 0 4px;
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  header p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--color-text-secondary);
+  }
+
+  main {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 12px 24px 24px;
+  }
+
+  .layout {
+    display: flex;
+    gap: 14px;
+    height: 720px;
+  }
+
+  #map {
+    flex: 1;
+    border-radius: var(--border-radius-lg);
+    border: 1px solid var(--color-border-tertiary);
+    overflow: hidden;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    background: #ffffff;
+  }
+
+  .sidebar {
+    width: 320px;
+    background: var(--color-background-primary);
+    border: 1px solid var(--color-border-tertiary);
+    border-radius: var(--border-radius-lg);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+  }
+
+  .field-label {
+    font-size: 12px;
+    color: var(--color-text-secondary);
+    display: block;
+    margin-bottom: 6px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+
+  #yearSelect {
+    width: 100%;
+    padding: 9px 10px;
+    font-size: 14px;
+    border: 1px solid var(--color-border-tertiary);
+    border-radius: var(--border-radius-md);
+    background: var(--color-background-primary);
+    color: var(--color-text-primary);
+    cursor: pointer;
+    outline: none;
+  }
+  #yearSelect:focus { border-color: var(--color-border-info); }
+
+  .list-wrap {
+    flex: 1;
+    overflow-y: auto;
+    border-top: 1px solid var(--color-border-tertiary);
+    padding-top: 12px;
+    margin-top: 16px;
+    margin-bottom: 16px;
+  }
+
+  .hospital-item {
+    padding: 10px;
+    margin-bottom: 6px;
+    border-radius: var(--border-radius-md);
+    cursor: pointer;
+    border: 1px solid var(--color-border-tertiary);
+    background: var(--color-background-secondary);
+    transition: background 0.12s ease, border-color 0.12s ease, transform 0.05s ease;
+  }
+  .hospital-item:hover { transform: translateY(-1px); }
+  .hospital-item.selected {
+    background: var(--color-background-info);
+    border-color: var(--color-border-info);
+  }
+  .hospital-item .name {
+    font-weight: 500;
+    font-size: 13px;
+    color: var(--color-text-primary);
+    line-height: 1.3;
+  }
+  .hospital-item.selected .name { color: var(--color-text-info); }
+  .hospital-item .amount {
+    font-size: 12px;
+    color: var(--color-text-secondary);
+    margin-top: 2px;
+  }
+
+  .totals { border-top: 1px solid var(--color-border-tertiary); padding-top: 12px; }
+  .totals .row { margin-bottom: 12px; }
+  .totals .label {
+    font-size: 12px;
+    color: var(--color-text-secondary);
+    margin-bottom: 4px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+  }
+  .totals .value {
+    font-size: 22px;
+    font-weight: 600;
+    color: var(--color-text-primary);
+    letter-spacing: -0.01em;
+  }
+  .totals .value.selected { color: var(--color-text-info); }
+
+  #clearBtn {
+    width: 100%;
+    margin-top: 4px;
+    padding: 9px;
+    font-size: 13px;
+    font-weight: 500;
+    background: var(--color-background-secondary);
+    border: 1px solid var(--color-border-tertiary);
+    border-radius: var(--border-radius-md);
+    color: var(--color-text-primary);
+    cursor: pointer;
+  }
+  #clearBtn:hover { background: #e7e4dc; }
+
+  .list-wrap::-webkit-scrollbar { width: 8px; }
+  .list-wrap::-webkit-scrollbar-thumb { background: #d9d6cc; border-radius: 4px; }
+  .list-wrap::-webkit-scrollbar-track { background: transparent; }
+
+  /* Hide the noisy attribution but keep credit small */
+  .leaflet-control-attribution { font-size: 10px; }
+
+  @media (max-width: 860px) {
+    .layout { flex-direction: column; height: auto; }
+    .sidebar { width: 100%; }
+    #map { height: 460px; }
+  }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Illinois Hospital Commission Tracker</h1>
+    <p>Click a hospital to add it to your selection. Switch years to see how commissions shift.</p>
+  </header>
+
+  <main>
+    <div class="layout">
+      <div id="map"></div>
+
+      <aside class="sidebar">
+        <div>
+          <label class="field-label" for="yearSelect">Commission Year</label>
+          <select id="yearSelect">
+            <option value="2025">2025 Commission</option>
+            <option value="2026">2026 YTD Commission</option>
+          </select>
+        </div>
+
+        <div class="list-wrap">
+          <div id="hospitalList"></div>
+        </div>
+
+        <div class="totals">
+          <div class="row">
+            <div class="label">Selected Commission</div>
+            <div class="value selected" id="selectedTotal">$0</div>
+          </div>
+          <div class="row">
+            <div class="label">Remaining Commission</div>
+            <div class="value" id="remainingTotal">$0</div>
+          </div>
+          <button id="clearBtn" type="button">Clear Selection</button>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+<script>
+  /* -------------------- Hospital data -------------------- */
+  const commissionData = {
+    'Northwestern':                     { lat: 41.8879, lng: -87.6233, '2025': 34450, '2026': 21600 },
+    'Advocate Aurora Health':           { lat: 41.7128, lng: -87.5496, '2025': 22050, '2026': 22550 },
+    'Loyola University Hospital':       { lat: 41.8356, lng: -87.7322, '2025': 19300, '2026': 2700  },
+    'Swedish Covenant Hospital':        { lat: 41.9808, lng: -87.6739, '2025': 5000,  '2026': 2500  },
+    'Northwest Community Healthcare':   { lat: 42.1161, lng: -88.2383, '2025': 4950,  '2026': 4750  },
+    'AMITA Health':                     { lat: 41.7884, lng: -87.6501, '2025': 500,   '2026': 0     },
+    'Rush University Medical Center':   { lat: 41.8657, lng: -87.6458, '2025': 10000, '2026': 1500  },
+    'Evanston Hospital':                { lat: 42.0582, lng: -87.6968, '2025': 8500,  '2026': 800   },
+    'Edward Hospital':                  { lat: 41.7959, lng: -88.2347, '2025': 3100,  '2026': 1100  },
+    'OSF Saint Francis Medical Center': { lat: 40.1164, lng: -89.6005, '2025': 0,     '2026': 2500  },
+    'University of Chicago':            { lat: 41.7878, lng: -87.5889, '2025': 200,   '2026': 1200  },
+    'AMITA Health:Alexian Brothers':    { lat: 41.8804, lng: -87.7619, '2025': 1500,  '2026': 0     },
+    'Springfield Memorial Hospital':    { lat: 39.7817, lng: -89.6501, '2025': 0,     '2026': 500   },
+    'OSF Saint Mary Medical Center':    { lat: 40.7475, lng: -89.0992, '2025': 0,     '2026': 1000  },
+    'University of Illinois':           { lat: 41.8668, lng: -87.6180, '2025': 0,     '2026': 600   },
+    'Edward Hines Jr Hospital VA':      { lat: 41.8903, lng: -87.8145, '2025': 500,   '2026': 0     }
+  };
+
+  /* -------------------- Illinois state boundary (simplified) --------------------
+     Clockwise polygon following the actual IL border:
+       N: Wisconsin border (≈42.508°)
+       E: Lake Michigan, Indiana border, Wabash River
+       S: Ohio River
+       W: Mississippi River                                                       */
+  const illinoisOutline = [
+    // Wisconsin border, west → east
+    [42.5083, -90.6435], [42.5083, -90.0000], [42.5083, -89.4000],
+    [42.5083, -88.7000], [42.5083, -88.2000], [42.4933, -87.8019],
+    // Lake Michigan shore, north → south
+    [42.3500, -87.8190], [42.1500, -87.7470], [41.9700, -87.6480],
+    [41.7607, -87.5267],
+    // Indiana border, north → south (≈-87.53)
+    [41.6000, -87.5267], [41.0000, -87.5267], [40.5000, -87.5267],
+    [40.0000, -87.5267], [39.5000, -87.5350], [39.1000, -87.5400],
+    // Wabash River bend
+    [38.7500, -87.6800], [38.5000, -87.8500], [38.2000, -87.9300],
+    [37.9500, -88.0300], [37.7500, -88.0700],
+    // Ohio River — south edge
+    [37.5500, -88.1600], [37.4500, -88.4500], [37.2000, -88.4900],
+    [37.0700, -88.5000], [36.9800, -88.9600], [37.0000, -89.1300],
+    // Mississippi River — south → north (west edge)
+    [37.2200, -89.4500], [37.5000, -89.5200], [37.9700, -89.2700],
+    [38.2200, -89.6500], [38.5000, -90.1800], [38.8500, -90.2600],
+    [39.0500, -90.6500], [39.4500, -91.0800], [39.9000, -91.4300],
+    [40.3000, -91.4300], [40.7000, -91.4200], [41.1500, -91.0600],
+    [41.4500, -90.9400], [41.6000, -90.6500], [41.7800, -90.3200],
+    [42.1000, -90.4300], [42.3000, -90.5500], [42.5083, -90.6435]
+  ];
+
+  /* World-spanning outer ring so the mask covers everything outside IL */
+  const worldOutline = [
+    [85, -180], [85, 180], [-85, 180], [-85, -180]
+  ];
+
+  /* -------------------- I-90 route through Illinois -------------------- */
+  const i90Route = [
+    [42.5008, -89.0349], // South Beloit (WI border)
+    [42.3611, -89.0530], // Rockford bypass
+    [42.2638, -88.8440], // Belvidere
+    [42.2483, -88.6086], // Marengo
+    [42.1450, -88.5286], // Hampshire
+    [42.0395, -88.2812], // Elgin
+    [42.0334, -88.0834], // Schaumburg
+    [41.9858, -87.9073], // Rosemont / O'Hare
+    [41.9525, -87.7560], // Kennedy Expwy
+    [41.8950, -87.6650],
+    [41.8780, -87.6330], // Circle Interchange
+    [41.8330, -87.6260], // Dan Ryan
+    [41.7780, -87.6160],
+    [41.7410, -87.5840], // Skyway
+    [41.7060, -87.5247]  // Indiana border
+  ];
+
+  /* Area north of I-90, clipped roughly to IL */
+  const northOfI90 = [
+    // Along I-90 east/southeast to the lakefront
+    [42.5008, -89.0349], [42.3611, -89.0530], [42.2638, -88.8440],
+    [42.2483, -88.6086], [42.1450, -88.5286], [42.0395, -88.2812],
+    [42.0334, -88.0834], [41.9858, -87.9073], [41.9525, -87.7560],
+    [41.8950, -87.6650], [41.8780, -87.6330],
+    // North along Lake Michigan shore
+    [41.9000, -87.6240], [41.9700, -87.6480], [42.0500, -87.6770],
+    [42.1500, -87.7470], [42.2500, -87.8090], [42.3500, -87.8190],
+    [42.4933, -87.8019],
+    // West along Wisconsin border back to start
+    [42.5083, -88.2000], [42.5083, -88.7000], [42.5083, -89.0349]
+  ];
+
+  /* -------------------- Map setup -------------------- */
+  const illinoisBounds = L.latLngBounds([36.95, -91.55], [42.55, -87.45]);
+
+  const map = L.map('map', {
+    zoomControl: true,
+    scrollWheelZoom: true,
+    maxBounds: illinoisBounds.pad(0.05),
+    maxBoundsViscosity: 1.0,
+    minZoom: 6,
+    maxZoom: 11
+  });
+
+  map.fitBounds(illinoisBounds);
+
+  // Clean, no-topography base map (CartoDB Positron)
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png', {
+    attribution: '© OpenStreetMap, © CARTO',
+    subdomains: 'abcd',
+    maxZoom: 19
+  }).addTo(map);
+
+  // Mask everything outside Illinois with a polygon-with-hole
+  L.polygon([worldOutline, illinoisOutline], {
+    color: '#d9d6cc',
+    weight: 1,
+    fillColor: '#f6f5f1',
+    fillOpacity: 1,
+    interactive: false
+  }).addTo(map);
+
+  // Soft outline around Illinois itself
+  L.polygon(illinoisOutline, {
+    color: '#5a5a55',
+    weight: 1.4,
+    fill: false,
+    interactive: false
+  }).addTo(map);
+
+  // Shaded region north of I-90
+  L.polygon(northOfI90, {
+    color: '#2E7D6B',
+    weight: 1.5,
+    fillColor: '#74C7B5',
+    fillOpacity: 0.30,
+    interactive: false
+  }).addTo(map);
+
+  // I-90 highlighted route
+  L.polyline(i90Route, {
+    color: '#1F4FA8',
+    weight: 5,
+    opacity: 0.9,
+    lineCap: 'round',
+    lineJoin: 'round'
+  }).bindTooltip('Interstate 90', { sticky: true }).addTo(map);
+
+  // I-90 label
+  const i90Label = L.divIcon({
+    className: 'i90-label',
+    html:
+      '<div style="background:#1F4FA8;color:#fff;padding:2px 8px;border-radius:4px;' +
+      'font:600 11px -apple-system,Segoe UI,Roboto,sans-serif;letter-spacing:0.04em;' +
+      'box-shadow:0 1px 3px rgba(0,0,0,0.25);">I-90</div>',
+    iconSize: [40, 18],
+    iconAnchor: [20, 9]
+  });
+  L.marker([42.0395, -88.2812], { icon: i90Label, interactive: false }).addTo(map);
+
+  /* -------------------- Hospital markers (orange) + interactivity -------------------- */
+  const selected = new Set();
+  let currentYear = '2025';
+  const markers = {};
+
+  function formatMoney(n) { return '$' + n.toLocaleString('en-US'); }
+
+  function updateUI() {
+    let selectedTotal = 0;
+    let totalCommission = 0;
+
+    Object.values(commissionData).forEach(h => totalCommission += h[currentYear]);
+    selected.forEach(name => selectedTotal += commissionData[name][currentYear]);
+
+    document.getElementById('selectedTotal').textContent  = formatMoney(selectedTotal);
+    document.getElementById('remainingTotal').textContent = formatMoney(totalCommission - selectedTotal);
+
+    updateHospitalList();
+    updateMarkers();
+  }
+
+  function updateHospitalList() {
+    const html = Object.keys(commissionData)
+      .sort((a, b) => commissionData[b][currentYear] - commissionData[a][currentYear])
+      .map(name => {
+        const commission = commissionData[name][currentYear];
+        const isSelected = selected.has(name);
+        return `
+          <div class="hospital-item ${isSelected ? 'selected' : ''}" data-name="${name.replace(/"/g, '&quot;')}">
+            <div class="name">${name}</div>
+            <div class="amount">${formatMoney(commission)}</div>
+          </div>
+        `;
+      }).join('');
+    document.getElementById('hospitalList').innerHTML = html;
+    document.querySelectorAll('.hospital-item').forEach(el => {
+      el.addEventListener('click', () => toggleHospital(el.dataset.name));
+    });
+  }
+
+  function toggleHospital(name) {
+    if (selected.has(name)) selected.delete(name);
+    else selected.add(name);
+    updateUI();
+  }
+
+  function clearSelection() {
+    selected.clear();
+    updateUI();
+  }
+
+  function updateMarkers() {
+    Object.keys(markers).forEach(name => {
+      const isSelected = selected.has(name);
+      const marker = markers[name];
+      marker.setRadius(isSelected ? 10 : 7);
+      marker.setStyle({
+        fillColor: isSelected ? '#F08C2E' : '#F4A55A',
+        color:     isSelected ? '#8C3F0E' : '#B5601A',
+        weight:    isSelected ? 3 : 2,
+        fillOpacity: 1
+      });
+    });
+  }
+
+  Object.entries(commissionData).forEach(([name, data]) => {
+    const marker = L.circleMarker([data.lat, data.lng], {
+      radius: 7,
+      fillColor: '#F4A55A',
+      color: '#B5601A',
+      weight: 2,
+      opacity: 1,
+      fillOpacity: 1
+    })
+      .bindPopup(
+        `<strong>${name}</strong><br/>` +
+        `2025: ${formatMoney(data['2025'])}<br/>` +
+        `2026 YTD: ${formatMoney(data['2026'])}`
+      )
+      .on('click', () => toggleHospital(name))
+      .addTo(map);
+    markers[name] = marker;
+  });
+
+  document.getElementById('yearSelect').addEventListener('change', e => {
+    currentYear = e.target.value;
+    updateUI();
+  });
+  document.getElementById('clearBtn').addEventListener('click', clearSelection);
+
+  updateUI();
+</script>
+</body>
+</html>
